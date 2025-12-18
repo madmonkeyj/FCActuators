@@ -30,7 +30,6 @@
 
 /* Update rates */
 #define SERVO_UPDATE_INTERVAL_MS    10     /* 100Hz servo update */
-#define SERVO_DEBUG_INTERVAL_MS     1000   /* 1Hz debug output */
 
 /* Smoothing */
 #define SERVO_SMOOTHING_RATE        0.2f
@@ -48,12 +47,10 @@ static float target_roll_rad = 0.0f;
 
 /* Timing control */
 static uint32_t last_servo_update = 0;
-static uint32_t last_debug_output = 0;
 
 /* Private functions */
 static uint16_t RadiansToMicroseconds(float angle_rad);
 static void UpdateServoPWM(void);
-/*static void OutputServoDebug(void);*/
 
 /**
  * @brief Initialize servo control module
@@ -65,9 +62,7 @@ bool Servo_Init(void) {
     servo_status.roll_us = SERVO_CENTER_US;
 
     /* Initialize timing */
-    uint32_t current_time = HAL_GetTick();
-    last_servo_update = current_time;
-    last_debug_output = current_time;
+    last_servo_update = HAL_GetTick();
 
     /* Start PWM generation */
     if (HAL_TIM_PWM_Start(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL) != HAL_OK) {
@@ -102,17 +97,11 @@ void Servo_Update(void) {
 
     uint32_t current_time = HAL_GetTick();
 
-    /* High priority: Servo PWM update at 100Hz */
+    /* Servo PWM update at 100Hz */
     if (current_time - last_servo_update >= SERVO_UPDATE_INTERVAL_MS) {
         UpdateServoPWM();
         last_servo_update = current_time;
     }
-
-    /* Low priority: Debug output at 1Hz */
-    /*if (current_time - last_debug_output >= SERVO_DEBUG_INTERVAL_MS) {
-        OutputServoDebug();
-        last_debug_output = current_time;
-    }*/
 }
 
 /**
@@ -167,19 +156,6 @@ static void UpdateServoPWM(void) {
     servo_status.roll_angle_rad = current_roll_rad;
     servo_status.last_update_ms = HAL_GetTick();
 }
-
-/**
- * @brief Output servo debug information
- */
-/*static void OutputServoDebug(void) {
-    int pitch_deg = (int)(current_pitch_rad * 180.0f / M_PI);
-    int roll_deg = (int)(current_roll_rad * 180.0f / M_PI);
-
-    DebugPrint("Servo: P=%d° (%dus), R=%d° (%dus), Updates=%lu\r\n",
-        pitch_deg, servo_status.pitch_us,
-        roll_deg, servo_status.roll_us,
-        servo_status.update_count);
-}*/
 
 /**
  * @brief Convert radians to servo microseconds

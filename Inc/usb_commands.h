@@ -74,18 +74,4 @@ bool USBCommands_SendResponse(const char* response);
  */
 bool USBCommands_IsReady(void);
 
-/**
- * @brief Get last processed command (for debugging)
- * @param command_buffer Buffer to store command
- * @param buffer_size Size of buffer
- * @return true if command was available
- */
-bool USBCommands_GetLastCommand(char* command_buffer, size_t buffer_size);
-
-/**
- * @brief Enable/disable debug output
- * @param enabled true to enable debug output
- */
-void USBCommands_SetDebugEnabled(bool enabled);
-
 #endif /* USB_COMMANDS_H_ */

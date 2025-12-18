@@ -19,7 +19,6 @@
 
 #define LOG_UPDATE_INTERVAL_MS      100     /* Download streaming rate */
 #define LOG_CAPTURE_INTERVAL_MS     10      /* 100Hz data capture rate */
-#define CSV_CHUNK_SIZE              512     /* USB transfer chunk size */
 
 /* ============================================================================
    PRIVATE VARIABLES
@@ -239,19 +238,17 @@ bool FlightLog_FlushToFlash(void) {
  */
 bool FlightLog_DownloadViaUSB(void) {
     if (logger_state != LOG_STATE_READY_DOWNLOAD) {
-        // DebugPrint("FlightLog: No data ready...\r\n");  // REMOVE THIS
         return false;
     }
 
     download_entry_index = 0;
     download_active = true;
 
-    // Output CSV header - USE DebugPrint here, it's before streaming
+    /* Output CSV header */
     char header[256];
     FormatCSVHeader(header, sizeof(header));
     DebugPrint("%s", header);
 
-    // DebugPrint("FlightLog: Starting CSV download...\r\n");  // REMOVE THIS
     return true;
 }
 
@@ -433,7 +430,7 @@ static void CollectFlightData(void) {
         entry.control_mode = tvc_packet.control_mode;
         entry.fault_flags = tvc_packet.fault_flags;
     } else {
-        getter_failures++;  // Add this line
+        getter_failures++;
         entry.pitch_cmd_rad = 0.0f;
         entry.roll_cmd_rad = 0.0f;
         entry.control_mode = 0;
