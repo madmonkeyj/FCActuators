@@ -18,6 +18,15 @@
 #define SERVO_MIN_US                1000
 #define SERVO_MAX_US                2000
 
+/* Calibration offsets - adjust these to trim servo center positions */
+/* Positive = more pulse width, Negative = less pulse width */
+#define PITCH_CENTER_OFFSET_US      0       /* Adjust if pitch servo needs trim */
+#define ROLL_CENTER_OFFSET_US       0       /* Adjust if roll servo needs trim */
+
+/* Calculated center positions */
+#define PITCH_CENTER_US             (SERVO_CENTER_US + PITCH_CENTER_OFFSET_US)
+#define ROLL_CENTER_US              (SERVO_CENTER_US + ROLL_CENTER_OFFSET_US)
+
 /* TVC mechanical limits */
 #define TVC_MAX_DEFLECTION_RAD      0.2618f
 #define TVC_MAX_DEFLECTION_DEG      15.0f
@@ -49,7 +58,7 @@ static float target_roll_rad = 0.0f;
 static uint32_t last_servo_update = 0;
 
 /* Private functions */
-static uint16_t RadiansToMicroseconds(float angle_rad);
+static uint16_t RadiansToMicroseconds(float angle_rad, int16_t center_offset);
 static void UpdateServoPWM(void);
 
 /**
@@ -58,8 +67,8 @@ static void UpdateServoPWM(void);
 bool Servo_Init(void) {
     /* Clear status */
     memset(&servo_status, 0, sizeof(servo_status));
-    servo_status.pitch_us = SERVO_CENTER_US;
-    servo_status.roll_us = SERVO_CENTER_US;
+    servo_status.pitch_us = PITCH_CENTER_US;
+    servo_status.roll_us = ROLL_CENTER_US;
 
     /* Initialize timing */
     last_servo_update = HAL_GetTick();
@@ -75,15 +84,15 @@ bool Servo_Init(void) {
         return false;
     }
 
-    /* Center servos */
-    __HAL_TIM_SET_COMPARE(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL, SERVO_CENTER_US);
-    __HAL_TIM_SET_COMPARE(&ROLL_SERVO_TIMER, ROLL_SERVO_CHANNEL, SERVO_CENTER_US);
+    /* Center servos (with calibration offsets) */
+    __HAL_TIM_SET_COMPARE(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL, PITCH_CENTER_US);
+    __HAL_TIM_SET_COMPARE(&ROLL_SERVO_TIMER, ROLL_SERVO_CHANNEL, ROLL_CENTER_US);
 
     servo_initialized = true;
     servo_enabled = true;
     servo_status.enabled = true;
 
-    DebugPrint("Servo: Initialized (50Hz PWM, centered)\r\n");
+    DebugPrint("Servo: Initialized (P:%d, R:%d us)\r\n", PITCH_CENTER_US, ROLL_CENTER_US);
     return true;
 }
 
@@ -141,9 +150,9 @@ static void UpdateServoPWM(void) {
     float roll_error = target_roll_rad - current_roll_rad;
     current_roll_rad += roll_error * SERVO_SMOOTHING_RATE;
 
-    /* Convert to microseconds */
-    uint16_t pitch_us = RadiansToMicroseconds(current_pitch_rad);
-    uint16_t roll_us = RadiansToMicroseconds(current_roll_rad);
+    /* Convert to microseconds (with per-channel calibration offsets) */
+    uint16_t pitch_us = RadiansToMicroseconds(current_pitch_rad, PITCH_CENTER_OFFSET_US);
+    uint16_t roll_us = RadiansToMicroseconds(current_roll_rad, ROLL_CENTER_OFFSET_US);
 
     /* Update PWM outputs */
     __HAL_TIM_SET_COMPARE(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL, pitch_us);
@@ -159,11 +168,13 @@ static void UpdateServoPWM(void) {
 
 /**
  * @brief Convert radians to servo microseconds
+ * @param angle_rad Angle in radians
+ * @param center_offset Per-channel calibration offset in microseconds
  */
-static uint16_t RadiansToMicroseconds(float angle_rad) {
+static uint16_t RadiansToMicroseconds(float angle_rad, int16_t center_offset) {
     float normalized = angle_rad / TVC_MAX_DEFLECTION_RAD;
-    int16_t offset = (int16_t)(normalized * 500.0f);
-    uint16_t pulse_us = SERVO_CENTER_US + offset;
+    int16_t deflection = (int16_t)(normalized * 500.0f);
+    uint16_t pulse_us = SERVO_CENTER_US + center_offset + deflection;
 
     if (pulse_us < SERVO_MIN_US) pulse_us = SERVO_MIN_US;
     if (pulse_us > SERVO_MAX_US) pulse_us = SERVO_MAX_US;
@@ -177,17 +188,17 @@ static uint16_t RadiansToMicroseconds(float angle_rad) {
 void Servo_Emergency_Center(void) {
     if (!servo_initialized) return;
 
-    /* Force immediate center */
-    __HAL_TIM_SET_COMPARE(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL, SERVO_CENTER_US);
-    __HAL_TIM_SET_COMPARE(&ROLL_SERVO_TIMER, ROLL_SERVO_CHANNEL, SERVO_CENTER_US);
+    /* Force immediate center (with calibration offsets) */
+    __HAL_TIM_SET_COMPARE(&PITCH_SERVO_TIMER, PITCH_SERVO_CHANNEL, PITCH_CENTER_US);
+    __HAL_TIM_SET_COMPARE(&ROLL_SERVO_TIMER, ROLL_SERVO_CHANNEL, ROLL_CENTER_US);
 
     /* Reset all positions */
     current_pitch_rad = 0.0f;
     current_roll_rad = 0.0f;
     target_pitch_rad = 0.0f;
     target_roll_rad = 0.0f;
-    servo_status.pitch_us = SERVO_CENTER_US;
-    servo_status.roll_us = SERVO_CENTER_US;
+    servo_status.pitch_us = PITCH_CENTER_US;
+    servo_status.roll_us = ROLL_CENTER_US;
     servo_status.pitch_angle_rad = 0.0f;
     servo_status.roll_angle_rad = 0.0f;
 
