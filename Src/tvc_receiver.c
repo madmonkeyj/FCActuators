@@ -17,7 +17,6 @@
 
 /* Timing intervals */
 #define TVC_STATS_UPDATE_INTERVAL_MS    100   /* 10Hz stats update */
-#define TVC_DEBUG_OUTPUT_INTERVAL_MS    500   /* 2Hz debug output */
 #define TVC_HEALTH_CHECK_INTERVAL_MS    1000  /* 1Hz health check */
 
 /* Processing limits */
@@ -33,7 +32,6 @@ static uint8_t rx_packet_index = 0;
 
 /* Timing control */
 static uint32_t last_stats_update = 0;
-static uint32_t last_debug_output = 0;
 static uint32_t last_health_check = 0;
 
 /* Statistics */
@@ -51,7 +49,6 @@ static uint8_t TVC_CalculateXORChecksum(const uint8_t* data, uint16_t length);
 static uint16_t TVC_CalculateCRC16(const uint8_t *data, size_t length);
 static bool TVC_ValidatePacket(const TVC_CommandPacket_t *packet);
 static void UpdateReceiverStats(void);
-/*static void OutputDebugInfo(void);*/
 static void CheckReceiverHealth(void);
 
 /**
@@ -75,7 +72,6 @@ bool TVC_Receiver_Init(void) {
     /* Initialize timing */
     uint32_t current_time = HAL_GetTick();
     last_stats_update = current_time;
-    last_debug_output = current_time;
     last_health_check = current_time;
 
     receiver_initialized = true;
@@ -102,12 +98,6 @@ void TVC_Receiver_Update(void) {
         UpdateReceiverStats();
         last_stats_update = current_time;
     }
-
-    /* Low priority: Debug output at 2Hz */
-   /*if (current_time - last_debug_output >= TVC_DEBUG_OUTPUT_INTERVAL_MS) {
-       OutputDebugInfo();
-        last_debug_output = current_time;
-    }*/
 
     /* Low priority: Health check at 1Hz */
     if (current_time - last_health_check >= TVC_HEALTH_CHECK_INTERVAL_MS) {
@@ -263,20 +253,6 @@ static void UpdateReceiverStats(void) {
     /* Calculate data rate, error rate, etc. */
     /* This runs at 10Hz */
 }
-
-/**
- * @brief Output debug information
- */
-/*static void OutputDebugInfo(void) {
-    /* Only output if we have valid data
-    if (last_packet_valid) {
-        DebugPrint("TVC: Seq=%u, P=%.3f, R=%.3f, Mode=%s\r\n",
-            last_valid_packet.sequence_number,
-            last_valid_packet.pitch_command_rad,
-            last_valid_packet.roll_command_rad,
-            TVC_Receiver_GetModeString(last_valid_packet.control_mode));
-    }
-}*/
 
 /**
  * @brief Check receiver health

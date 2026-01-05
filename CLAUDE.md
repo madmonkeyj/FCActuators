@@ -26,18 +26,20 @@ FCActuators/
 │   ├── flight_data_logger.h # High-speed data logging
 │   ├── usb_commands.h      # USB CDC command interface
 │   ├── debug_manager.h     # Non-blocking debug output
+│   ├── led_status.h        # LED status indicators
 │   ├── quadspi.h           # QSPI flash driver
 │   ├── stm32g4xx_hal_conf.h # HAL configuration
 │   └── [peripheral headers] # ADC, I2C, UART, Timer, GPIO, DMA, etc.
 │
 ├── Src/                    # Implementation files
 │   ├── main.c              # Application entry & main loop
-│   ├── tvc_receiver.c      # UART packet reception (388 lines)
-│   ├── servo_control.c     # Servo actuation (259 lines)
-│   ├── flight_data_logger.c # Data logging (525 lines)
-│   ├── usb_commands.c      # USB commands (302 lines)
-│   ├── debug_manager.c     # Debug output (173 lines)
-│   ├── quadspi.c           # Flash driver (562 lines)
+│   ├── tvc_receiver.c      # UART packet reception
+│   ├── servo_control.c     # Servo actuation
+│   ├── flight_data_logger.c # Data logging
+│   ├── usb_commands.c      # USB commands
+│   ├── debug_manager.c     # Debug output
+│   ├── led_status.c        # LED status indicators
+│   ├── quadspi.c           # Flash driver
 │   └── [peripheral drivers] # HAL peripheral implementations
 │
 └── CLAUDE.md               # This file
@@ -63,12 +65,14 @@ int main(void) {
     Servo_Init();
     FlightLog_Init(NULL);
     USBCommands_Init();
+    LEDStatus_Init();
 
     while (1) {
         TVC_Receiver_Update();   // High priority: UART processing
         Servo_Update();          // Medium priority: Servo control
-        FlightLog_Update();      // Logger update
+        FlightLog_Update();      // Flight data logging
         USBCommands_Update();    // USB command processing
+        LEDStatus_Update();      // LED status indicators
         DebugManager_Update();   // Low priority: Debug output
     }
 }
@@ -140,6 +144,12 @@ void ModuleName_Update(void) {
 ### USB Commands (`usb_commands.h/c`)
 - **Commands:** start, stop, status, help, flush, download
 - **Extension:** `USBCommands_RegisterCallback()` for custom commands
+
+### LED Status (`led_status.h/c`)
+- **Purpose:** Visual status indication without USB connection
+- **LED1 (PC12):** Heartbeat - toggles at 1Hz when system running
+- **LED2 (PD2):** TVC Link - on when receiving commands, off on timeout
+- **LED3 (PB3):** Recording - on when flight data recording active
 
 ---
 
@@ -218,6 +228,9 @@ The codebase uses STM32CubeMX-style markers. Place custom code within these bloc
 | TIM1 CH3 | Pitch servo PWM | 50Hz |
 | TIM3 CH4 | Roll servo PWM | 50Hz |
 | QUADSPI | Flash storage | 4MB Winbond W25Q32 |
+| LED1 (PC12) | Heartbeat indicator | 1Hz toggle |
+| LED2 (PD2) | TVC link status | On when connected |
+| LED3 (PB3) | Recording status | On when recording |
 | SysTick | Timing | 1kHz (1ms resolution) |
 | Core Clock | System | 170MHz (boost mode) |
 
@@ -413,12 +426,13 @@ To build:
 
 ## File Quick Reference
 
-| File | Lines | Purpose |
-|------|-------|---------|
-| `main.c` | 249 | Entry point, main loop |
-| `tvc_receiver.c` | 388 | UART packet reception |
-| `servo_control.c` | 259 | PWM servo control |
-| `flight_data_logger.c` | 525 | Data logging to flash |
-| `usb_commands.c` | 302 | USB command interface |
-| `debug_manager.c` | 173 | Debug output queue |
-| `quadspi.c` | 562 | QSPI flash driver |
+| File | Purpose |
+|------|---------|
+| `main.c` | Entry point, main loop |
+| `tvc_receiver.c` | UART packet reception |
+| `servo_control.c` | PWM servo control |
+| `flight_data_logger.c` | Data logging to flash |
+| `usb_commands.c` | USB command interface |
+| `debug_manager.c` | Debug output queue |
+| `led_status.c` | LED status indicators |
+| `quadspi.c` | QSPI flash driver |

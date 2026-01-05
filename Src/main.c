@@ -26,6 +26,7 @@
 #include "servo_control.h"
 #include "flight_data_logger.h"
 #include "usb_commands.h"
+#include "led_status.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -142,6 +143,11 @@ int main(void)
       DebugPrint("USB Commands initialized\r\n");
   }
 
+  /* Initialize LED Status Indicators */
+  if (LEDStatus_Init()) {
+      DebugPrint("LED Status initialized\r\n");
+  }
+
   DebugPrint("System ready, entering main loop\r\n");
 
   /* USER CODE END 2 */
@@ -156,13 +162,11 @@ int main(void)
 
     /* Each module manages its own timing internally */
     TVC_Receiver_Update();    /* High priority: UART processing */
-    Servo_Update();          /* Medium priority: Servo control */
-    FlightLog_Update();       /* Add logger update */
-    USBCommands_Update();    // Processes USB commands
-    DebugManager_Update();   /* Low priority: Debug output */
-
-    /* Add new modules here following same pattern */
-    // NewModule_Update();
+    Servo_Update();           /* Medium priority: Servo control */
+    FlightLog_Update();       /* Flight data logging */
+    USBCommands_Update();     /* USB command processing */
+    LEDStatus_Update();       /* LED status indicators */
+    DebugManager_Update();    /* Low priority: Debug output */
 
   }
   /* USER CODE END 3 */
