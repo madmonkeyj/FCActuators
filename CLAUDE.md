@@ -372,12 +372,25 @@ To build:
 
 | Command | Description |
 |---------|-------------|
+| `help` | Show available commands |
+| `status` | Show flight logger state |
+| `stats` | Show detailed logging statistics |
+| `live` | Real-time TVC telemetry (attitude + servo positions) |
 | `start` | Begin flight data recording |
 | `stop` | Stop recording |
-| `status` | Show system status |
 | `flush` | Flush RAM buffer to flash |
+| `clear` | Clear all logged data |
 | `download` | Download logs as CSV |
-| `help` | Show available commands |
+
+### Live Telemetry Output Format
+```
+TVC:OK | Cmd P:5.2 R:-3.1 deg | Servo P:1526(+5.2) R:1469(-3.1)us | Pkts:1234 Err:0
+```
+- **TVC**: Connection status (OK/NO)
+- **Cmd P/R**: Commanded pitch/roll angles in degrees
+- **Servo P/R**: Pulse width in microseconds (angle in degrees)
+- **Pkts**: Valid packets received
+- **Err**: CRC errors
 
 ---
 
@@ -412,6 +425,42 @@ To build:
 2. **Check stats:** `TVC_Receiver_GetStats()`, `Servo_GetStatus()`
 3. **USB commands:** Connect via serial terminal at enumerated COM port
 4. **Module health:** Each module provides health check functions
+
+---
+
+## Ground Testing
+
+### Testing TVC + Mahony Filter Integration
+
+1. **Hardware Setup:**
+   - Mount sender MCU on tiltable platform or gimbal
+   - Connect sender UART TX → receiver USART3 RX
+   - Connect USB to receiver for monitoring
+   - Power both boards
+
+2. **Verify Communication:**
+   - Open serial terminal (115200 baud) to receiver USB
+   - Type `live` to see real-time telemetry
+   - Check TVC status shows "OK"
+   - Verify packet count incrementing, errors near zero
+
+3. **Test Servo Response:**
+   - Tilt sender board forward → pitch servo should deflect
+   - Tilt sender board sideways → roll servo should deflect
+   - Return to level → servos return to center (1500µs)
+   - Watch `live` output to verify angles match
+
+4. **Verify Correctness:**
+   - Pitch forward should increase pitch angle (positive)
+   - Roll right should increase roll angle (positive)
+   - Deflection should be proportional to tilt
+   - Maximum deflection ±15° at ±15° tilt
+
+5. **Check for Issues:**
+   - Jittery servos → check Mahony filter tuning
+   - Wrong direction → check axis mapping on sender
+   - No response → verify UART connection and baud rate
+   - CRC errors → check wiring, reduce baud rate
 
 ---
 

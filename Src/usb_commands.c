@@ -7,11 +7,14 @@
 
 #include "usb_commands.h"
 #include "flight_data_logger.h"  // Changed from data_logger.h
+#include "tvc_receiver.h"
+#include "servo_control.h"
 #include "usbd_cdc_if.h"
 #include "quadspi.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 
 /* Private constants */
 #define USB_CMD_BUFFER_SIZE     64
@@ -175,7 +178,7 @@ static USBCommandStatus_t ProcessBuiltinCommand(const char* command, char* respo
     // === HELP COMMAND ===
     if (strcmp(cmd_lower, "help") == 0) {
         snprintf(response, response_size,
-                "Commands: help, status, stats, start, stop, flush, clear, download");
+                "Commands: help, status, stats, live, start, stop, flush, clear, download");
         return USB_CMD_OK;
     }
 
@@ -281,6 +284,41 @@ static USBCommandStatus_t ProcessBuiltinCommand(const char* command, char* respo
         } else {
             snprintf(response, response_size, "Download failed");
         }
+        return USB_CMD_OK;
+    }
+
+    // === LIVE COMMAND - Real-time TVC telemetry ===
+    if (strcmp(cmd_lower, "live") == 0) {
+        // Get TVC receiver status
+        TVC_RxStats_t tvc_stats;
+        TVC_Receiver_GetStats(&tvc_stats);
+
+        // Get last received command
+        TVC_CommandPacket_t last_cmd;
+        bool has_cmd = TVC_Receiver_GetLastCommand(&last_cmd);
+
+        // Get servo status
+        ServoStatus_t servo_status;
+        Servo_GetStatus(&servo_status);
+
+        // Convert radians to degrees for display
+        float pitch_deg = 0.0f, roll_deg = 0.0f;
+        if (has_cmd) {
+            pitch_deg = last_cmd.pitch_command_rad * (180.0f / 3.14159f);
+            roll_deg = last_cmd.roll_command_rad * (180.0f / 3.14159f);
+        }
+
+        float servo_pitch_deg = servo_status.pitch_angle_rad * (180.0f / 3.14159f);
+        float servo_roll_deg = servo_status.roll_angle_rad * (180.0f / 3.14159f);
+
+        snprintf(response, response_size,
+                "TVC:%s | Cmd P:%.1f R:%.1f deg | Servo P:%d(%+.1f) R:%d(%+.1f)us | Pkts:%lu Err:%lu",
+                TVC_Receiver_IsHealthy() ? "OK" : "NO",
+                pitch_deg, roll_deg,
+                servo_status.pitch_us, servo_pitch_deg,
+                servo_status.roll_us, servo_roll_deg,
+                tvc_stats.valid_packets,
+                tvc_stats.crc_errors);
         return USB_CMD_OK;
     }
 
